@@ -18,3 +18,9 @@ variable "tags" {
     ManagedBy   = "Terraform"
   }
 }
+
+variable "api_image" {
+  description = "Image Docker de l'API à déployer"
+  type        = string
+  default     = "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
+}

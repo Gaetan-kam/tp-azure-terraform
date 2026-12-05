@@ -1,6 +1,12 @@
-PS C:\Users\kaffo\Documents\Teolia\envs\dev> terraform output
-    api_url = "https://ca-teolia-api-dev--ujvue77.lemonground-27bb9162.francecentral.azurecontainerapps.io"
-    cosmos_db_endpoint = <sensitive>
-    frontend_url = "https://nouvelagentstorage123.z28.web.core.windows.net/"
-    resource_group = "rg-teolia-dev"
-PS C:\Users\kaffo\Documents\Teolia\envs\dev> 
+
+api_url = "https://ca-teolia-api-dev--ujvue77.lemonground-27bb9162.francecentral.azurecontainerapps.io"
+cosmos_db_endpoint = <sensitive>
+frontend_url = "https://nouvelagentstorage123.z28.web.core.windows.net/"
+resource_group = "rg-teolia-dev"
+
+
+acr_login_server = "acrnouvelagent2026.azurecr.io"
+api_url = "https://ca-teolia-api-dev--ju9k6f1.blackstone-13e362a2.francecentral.azurecontainerapps.io"
+cosmos_db_endpoint = <sensitive>
+frontend_url = "https://nouvelagentstorage123.z28.web.core.windows.net/"
+resource_group = "rg-teolia-dev"

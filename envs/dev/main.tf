@@ -6,11 +6,15 @@ terraform {
       version = "~> 3.80"
     }
   }
+  backend "azurerm" {
+    # La configuration sera passée via les arguments -backend-config
+  }
 }
 
 provider "azurerm" {
   features {}
 }
+
 
 # Resource Group principal
 resource "azurerm_resource_group" "main" {
@@ -18,6 +22,21 @@ resource "azurerm_resource_group" "main" {
   location = var.location
   
   tags = var.tags
+}
+
+# --- Backend Distant pour le State Terraform ---
+resource "azurerm_storage_account" "tfstate" {
+  name                     = "tfstatenouvelagent2026"             # ⚠️ RENDS CE NOM UNIQUE (ex: tfstate + tes initiales + chiffres). Minuscules et chiffres uniquement, 3-24 caractères.
+  resource_group_name      = azurerm_resource_group.main.name
+  location                 = azurerm_resource_group.main.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
+}
+
+resource "azurerm_storage_container" "tfstate" {
+  name                  = "tfstate"
+  storage_account_name  = azurerm_storage_account.tfstate.name
+  container_access_type = "private"
 }
 
 # 1. Module Réseau

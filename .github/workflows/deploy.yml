@@ -1,0 +1,60 @@
+name: Deploy Infrastructure and API
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  TF_WORKING_DIR: envs/dev
+  ACR_LOGIN_SERVER: ${{ secrets.ACR_NAME }}.azurecr.io
+  API_IMAGE_TAG: ${{ secrets.ACR_NAME }}.azurecr.io/api:${{ github.sha }}
+
+permissions:
+  id-token: write # Requis pour l'authentification OIDC (Azure Login)
+  contents: read  # Requis pour l'action checkout
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Azure Login via OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and Push Docker Image
+        run: |
+          echo "Logging in to ACR..."
+          az acr login --name ${{ secrets.ACR_NAME }}
+          echo "Building Docker image from ./app/api..."
+          docker build -t ${{ env.API_IMAGE_TAG }} ./app/api
+          echo "Pushing image to ACR..."
+          docker push ${{ env.API_IMAGE_TAG }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3 # Adapte si tu utilises une version différente localement
+
+      - name: Terraform Init
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: |
+          terraform init -reconfigure \
+            -backend-config="resource_group_name=rg-teolia-dev" \
+            -backend-config="storage_account_name=${{ secrets.ACR_NAME }}tfstate"
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=dev.terraform.tfstate"
+
+      - name: Terraform Plan
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform plan -var="api_image=${{ env.API_IMAGE_TAG }}"
+
+      - name: Terraform Apply
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        run: terraform apply -auto-approve -var="api_image=${{ env.API_IMAGE_TAG }}"
