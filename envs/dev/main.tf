@@ -15,7 +15,6 @@ provider "azurerm" {
   features {}
 }
 
-
 # Resource Group principal
 resource "azurerm_resource_group" "main" {
   name     = "rg-teolia-dev"
@@ -26,7 +25,7 @@ resource "azurerm_resource_group" "main" {
 
 # --- Backend Distant pour le State Terraform ---
 resource "azurerm_storage_account" "tfstate" {
-  name                     = "tfstatenouvelagent2026"             # ⚠️ RENDS CE NOM UNIQUE (ex: tfstate + tes initiales + chiffres). Minuscules et chiffres uniquement, 3-24 caractères.
+  name                     = "tfstatenouvelagent2026"
   resource_group_name      = azurerm_resource_group.main.name
   location                 = azurerm_resource_group.main.location
   account_tier             = "Standard"
@@ -54,13 +53,13 @@ module "network" {
   tags = var.tags
 }
 
-# 2. Module Storage (Frontend)
+# 2. Module Storage (Frontend) - avec static website activé
 module "storage" {
   source = "../../modules/storage"
   
   resource_group_name  = azurerm_resource_group.main.name
   location             = var.location
-  storage_account_name = var.storage_account_name
+  storage_account_name = "nouvelagentstorage123"  # ✅ Valeur en dur (plus de variable manquante)
   container_name       = "frontend"
   tags                 = var.tags
 }
@@ -76,7 +75,7 @@ module "database" {
   tags                = var.tags
 }
 
-# 4. Module Container App (API)
+# 4. Module Container App (API) - avec la VRAIE image et le BON port
 module "api" {
   source = "../../modules/containerapp"
   
@@ -86,10 +85,9 @@ module "api" {
   app_name            = "ca-teolia-api-dev"
   subnet_id           = module.network.container_apps_subnet_id
   
-  # NOTE : On garde l'image de test Microsoft pour valider que l'infra se déploie.
-  # On changera pour "teolia/api:latest" et le port 3000 une fois le pipeline CI/CD en place.
-  image_name  = "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
-  target_port = 80
+  # ✅ Image dynamique (passée par le pipeline via -var)
+  image_name  = var.api_image
+  target_port = 3000  # ✅ Port Node.js (pas 80)
   
   # Secrets (Azure impose minuscules et tirets uniquement)
   secrets = {
@@ -116,8 +114,7 @@ module "api" {
   depends_on = [module.database]
 }
 
-# 5. module ACR 
-
+# 5. Module ACR
 module "acr" {
   source              = "../../modules/acr"
   resource_group_name = azurerm_resource_group.main.name
