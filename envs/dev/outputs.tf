@@ -19,3 +19,8 @@ output "resource_group" {
   value       = azurerm_resource_group.main.name
   description = "Nom du Resource Group"
 }
+
+output "acr_login_server" {
+  description = "URL du registre de conteneurs pour le push Docker"
+  value       = module.acr.login_server
+}

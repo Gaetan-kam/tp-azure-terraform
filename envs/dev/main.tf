@@ -96,3 +96,13 @@ module "api" {
   # Dépendance explicite pour s'assurer que la DB est prête avant l'API
   depends_on = [module.database]
 }
+
+# 5. module ACR 
+
+module "acr" {
+  source              = "../../modules/acr"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = var.location                 
+  acr_name            = "acrnouvelagent2026"               
+  sku                 = "Basic"
+}
