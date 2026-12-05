@@ -7,6 +7,7 @@ variable "location" {
 variable "storage_account_name" {
   type        = string
   description = "Nom du storage account (doit être unique, 3-24 chars, minuscules/chiffres)"
+  default     = "tfstatenouvelagent2026"   
 }
 
 variable "tags" {
