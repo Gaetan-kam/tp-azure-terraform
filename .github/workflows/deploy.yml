@@ -1,60 +1,73 @@
-name: Deploy Infrastructure and API
+name: Deploy Infra + API (OIDC)
 
 on:
   push:
-    branches:
-      - main
+    branches: [ main ]
+  workflow_dispatch:   # permet aussi de lancer manuellement depuis l'onglet Actions
+
+permissions:
+  id-token: write   # OBLIGATOIRE pour l'OIDC
+  contents: read
 
 env:
   TF_WORKING_DIR: envs/dev
-  ACR_LOGIN_SERVER: ${{ secrets.ACR_NAME }}.azurecr.io
-  API_IMAGE_TAG: ${{ secrets.ACR_NAME }}.azurecr.io/api:${{ github.sha }}
-
-permissions:
-  id-token: write # Requis pour l'authentification OIDC (Azure Login)
-  contents: read  # Requis pour l'action checkout
+  TF_STATE_RG: rg-teolia-dev
+  TF_STATE_ACCOUNT: tfstatenouvelagent2026
+  TF_STATE_CONTAINER: tfstate
+  TF_STATE_KEY: dev.terraform.tfstate
+  # Variables lues automatiquement par le provider azurerm pour s'authentifier via OIDC
+  ACR_NAME: ${{ secrets.ACR_NAME }}
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  ARM_USE_OIDC: true
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Azure Login via OIDC
+      - name: Azure Login (OIDC)
+        id: az
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          auth-type: OIDC
 
-      - name: Build and Push Docker Image
+      - name: Build & Push API image to ACR
         run: |
-          echo "Logging in to ACR..."
-          az acr login --name ${{ secrets.ACR_NAME }}
-          echo "Building Docker image from ./app/api..."
-          docker build -t ${{ env.API_IMAGE_TAG }} ./app/api
-          echo "Pushing image to ACR..."
-          docker push ${{ env.API_IMAGE_TAG }}
+          az acr login --name "$ACR_NAME"
+          docker build -t "$ACR_NAME.azurecr.io/api:${GITHUB_SHA}" ./app/api
+          docker push "$ACR_NAME.azurecr.io/api:${GITHUB_SHA}"
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: 1.17.3 # Adapte si tu utilises une version différente localement
+          terraform_version: 1.17.3
 
       - name: Terraform Init
         working-directory: ${{ env.TF_WORKING_DIR }}
         run: |
           terraform init -reconfigure \
-            -backend-config="resource_group_name=rg-teolia-dev" \
-            -backend-config="storage_account_name=${{ secrets.ACR_NAME }}tfstate"
-            -backend-config="container_name=tfstate" \
-            -backend-config="key=dev.terraform.tfstate"
+            -backend-config="resource_group_name=$TF_STATE_RG" \
+            -backend-config="storage_account_name=$TF_STATE_ACCOUNT" \
+            -backend-config="container_name=$TF_STATE_CONTAINER" \
+            -backend-config="key=$TF_STATE_KEY"
+        env:
+          ARM_OIDC_TOKEN: ${{ steps.az.outputs.id_token }}
 
       - name: Terraform Plan
         working-directory: ${{ env.TF_WORKING_DIR }}
-        run: terraform plan -var="api_image=${{ env.API_IMAGE_TAG }}"
+        run: terraform plan -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA"
+        env:
+          ARM_OIDC_TOKEN: ${{ steps.az.outputs.id_token }}
 
       - name: Terraform Apply
         working-directory: ${{ env.TF_WORKING_DIR }}
-        run: terraform apply -auto-approve -var="api_image=${{ env.API_IMAGE_TAG }}"
+        run: terraform apply -auto-approve -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA"
+        env:
+          ARM_OIDC_TOKEN: ${{ steps.az.outputs.id_token }}
