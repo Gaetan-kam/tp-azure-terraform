@@ -6,34 +6,29 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Configuration Cosmos DB via variables d'environnement (injectées par Container Apps)
 const endpoint = process.env.COSMOS_ENDPOINT || 'https://localhost:8081';
 const key = process.env.COSMOS_KEY;
 const databaseName = process.env.DATABASE_NAME || 'appdb';
 const containerName = process.env.CONTAINER_NAME || 'items';
 
-// Client Cosmos DB
 let container;
-
 try {
   const client = new CosmosClient({ endpoint, key });
   const database = client.database(databaseName);
   container = database.container(containerName);
-  console.log('Connexion Cosmos DB initialisée');
+  console.log('Connexion Cosmos DB initialisee');
 } catch (error) {
-  console.warn('Cosmos DB non disponible (mode dégradé) :', error.message);
+  console.warn('Cosmos DB non disponible (mode degrade) :', error.message);
 }
 
-// Route Health Check
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'ok', 
+  res.json({
+    status: 'ok',
     timestamp: new Date().toISOString(),
     environment: process.env.ENVIRONMENT || 'unknown'
   });
 });
 
-// Route : Lister tous les items
 app.get('/api/items', async (req, res) => {
   try {
     const { resources } = await container.items.readAll().fetchAll();
@@ -43,7 +38,6 @@ app.get('/api/items', async (req, res) => {
   }
 });
 
-// Route : Créer un item
 app.post('/api/items', async (req, res) => {
   try {
     const item = {
@@ -58,7 +52,6 @@ app.post('/api/items', async (req, res) => {
   }
 });
 
-// Route : Supprimer un item
 app.delete('/api/items/:id', async (req, res) => {
   try {
     await container.item(req.params.id).delete();
@@ -69,6 +62,6 @@ app.delete('/api/items/:id', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(\`API Teolia démarrée sur le port \${PORT}\`);
+app.listen(PORT, function() {
+  console.log('API Teolia demarree sur le port ' + PORT);
 });
