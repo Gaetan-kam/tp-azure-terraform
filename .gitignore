@@ -8,6 +8,5 @@
 *.tfvars
 !terraform.tfvars.example
 
-# OS
-.DS_Store
-Thumbs.db
+# Node
+node_modules/

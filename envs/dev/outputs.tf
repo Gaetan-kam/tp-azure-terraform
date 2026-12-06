@@ -1,4 +1,3 @@
-# URLs des services déployés
 output "api_url" {
   value       = module.api.app_url
   description = "URL publique de l'API Container Apps"
@@ -18,6 +17,11 @@ output "cosmos_db_endpoint" {
 output "resource_group" {
   value       = azurerm_resource_group.main.name
   description = "Nom du Resource Group"
+}
+
+output "acr_id" {
+  description = "ID de la ressource ACR"
+  value       = module.acr.id
 }
 
 output "acr_login_server" {

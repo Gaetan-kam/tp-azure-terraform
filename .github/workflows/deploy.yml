@@ -1,9 +1,8 @@
-name: Deploy Full Stack (API + Front + Infra)
+name: Deploy Full Stack
 
 on:
   push:
     branches: [ main ]
-  workflow_dispatch:
 
 permissions:
   id-token: write
@@ -11,16 +10,8 @@ permissions:
 
 env:
   TF_WORKING_DIR: envs/dev
-  TF_STATE_RG: rg-teolia-dev
-  TF_STATE_ACCOUNT: tfstatenouvelagent2026
-  TF_STATE_CONTAINER: tfstate
-  TF_STATE_KEY: dev.terraform.tfstate
   ACR_NAME: ${{ secrets.ACR_NAME }}
   FRONT_STORAGE_ACCOUNT: nouvelagentstorage123
-  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-  ARM_USE_OIDC: true
 
 jobs:
   build-and-deploy:
@@ -37,7 +28,7 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Build & Push API image to ACR
+      - name: Build & Push API image
         run: |
           az acr login --name "$ACR_NAME"
           docker build -t "$ACR_NAME.azurecr.io/api:${GITHUB_SHA}" ./app/api
@@ -52,19 +43,10 @@ jobs:
           ARM_ACCESS_TOKEN: ${{ steps.az.outputs.access_token }}
         run: |
           terraform init -reconfigure \
-            -backend-config="resource_group_name=$TF_STATE_RG" \
-            -backend-config="storage_account_name=$TF_STATE_ACCOUNT" \
-            -backend-config="container_name=$TF_STATE_CONTAINER" \
-            -backend-config="key=$TF_STATE_KEY"
-
-      - name: Terraform Plan
-        working-directory: ${{ env.TF_WORKING_DIR }}
-        env:
-          ARM_ACCESS_TOKEN: ${{ steps.az.outputs.access_token }}
-        run: |
-          terraform plan \
-            -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA" \
-            -var="acr_password=${{ secrets.ACR_PASSWORD }}"
+            -backend-config="resource_group_name=rg-teolia-dev" \
+            -backend-config="storage_account_name=tfstatenouvelagent2026" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=dev.terraform.tfstate"
 
       - name: Terraform Apply
         working-directory: ${{ env.TF_WORKING_DIR }}
@@ -75,7 +57,7 @@ jobs:
             -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA" \
             -var="acr_password=${{ secrets.ACR_PASSWORD }}"
 
-      - name: Get API URL from Terraform outputs
+      - name: Get API URL
         id: api_url
         working-directory: ${{ env.TF_WORKING_DIR }}
         env:
@@ -84,7 +66,7 @@ jobs:
           API_URL=$(terraform output -raw api_url)
           echo "api_url=$API_URL" >> $GITHUB_OUTPUT
 
-      - name: Setup Node.js for Frontend build
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -98,7 +80,7 @@ jobs:
           npm ci
           npm run build
 
-      - name: Upload Frontend to Blob Storage ($web)
+      - name: Upload Frontend
         run: |
           az storage blob upload-batch \
             -d '$web' \
@@ -106,7 +88,7 @@ jobs:
             --account-name $FRONT_STORAGE_ACCOUNT \
             --auth-mode login
 
-      - name: Display Final URLs
+      - name: Display URLs
         run: |
           echo "API: ${{ steps.api_url.outputs.api_url }}"
           echo "Front: https://${FRONT_STORAGE_ACCOUNT}.z28.web.core.windows.net/"

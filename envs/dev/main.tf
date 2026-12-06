@@ -1,4 +1,3 @@
-# Configuration du provider Azure
 terraform {
   required_providers {
     azurerm = {
@@ -6,24 +5,19 @@ terraform {
       version = "~> 3.80"
     }
   }
-  backend "azurerm" {
-    # La configuration sera passée via les arguments -backend-config
-  }
+  backend "azurerm" {}
 }
 
 provider "azurerm" {
   features {}
 }
 
-# Resource Group principal
 resource "azurerm_resource_group" "main" {
   name     = "rg-teolia-dev"
   location = var.location
-  
-  tags = var.tags
+  tags     = var.tags
 }
 
-# --- Backend Distant pour le State Terraform ---
 resource "azurerm_storage_account" "tfstate" {
   name                     = "tfstatenouvelagent2026"
   resource_group_name      = azurerm_resource_group.main.name
@@ -38,7 +32,6 @@ resource "azurerm_storage_container" "tfstate" {
   container_access_type = "private"
 }
 
-# 1. Module Réseau
 module "network" {
   source = "../../modules/network"
   
@@ -53,18 +46,16 @@ module "network" {
   tags = var.tags
 }
 
-# 2. Module Storage (Frontend) - avec static website activé
 module "storage" {
   source = "../../modules/storage"
   
   resource_group_name  = azurerm_resource_group.main.name
   location             = var.location
-  storage_account_name = "nouvelagentstorage123"  # ✅ Valeur en dur (plus de variable manquante)
+  storage_account_name = "nouvelagentstorage123"
   container_name       = "frontend"
   tags                 = var.tags
 }
 
-# 3. Module Database (Cosmos DB)
 module "database" {
   source = "../../modules/database"
   
@@ -75,50 +66,46 @@ module "database" {
   tags                = var.tags
 }
 
-# 4. Module Container App (API) - avec la VRAIE image et le BON port
 module "api" {
   source = "../../modules/containerapp"
-  
+
   resource_group_name = azurerm_resource_group.main.name
   location            = var.location
   environment_name    = "cae-teolia-dev"
   app_name            = "ca-teolia-api-dev"
   subnet_id           = module.network.container_apps_subnet_id
-  
-  # ✅ Image dynamique (passée par le pipeline via -var)
+
   image_name  = var.api_image
-  target_port = 3000  # ✅ Port Node.js (pas 80)
-  
-  # Secrets (Azure impose minuscules et tirets uniquement)
+  target_port = 80
+
+  # ✅ Credentials ACR
+  acr_server   = "acrnouvelagent2026.azurecr.io"
+  acr_username = "acrnouvelagent2026"
+  acr_password = var.acr_password
+
   secrets = {
     "cosmos-db-connection" = module.database.cosmos_db_connection_string
     "cosmos-key"           = module.database.cosmos_db_primary_key
   }
-  
-  # Variables d'environnement
+
   env_vars = {
-    "ENVIRONMENT"      = "dev"
-    "FRONTEND_URL"     = module.storage.primary_web_endpoint
-    "COSMOS_ENDPOINT"  = module.database.cosmos_db_endpoint
-    "DATABASE_NAME"    = "appdb"
-    "CONTAINER_NAME"   = "items"
-    
-    # Injection sécurisée des secrets via la syntaxe @secretref d'Azure
+    "ENVIRONMENT"          = "dev"
+    "FRONTEND_URL"         = module.storage.primary_web_endpoint
+    "COSMOS_ENDPOINT"      = module.database.cosmos_db_endpoint
+    "DATABASE_NAME"        = "appdb"
+    "CONTAINER_NAME"       = "items"
     "COSMOS_DB_CONNECTION" = "@secretref('cosmos-db-connection')"
     "COSMOS_KEY"           = "@secretref('cosmos-key')"
   }
-  
-  tags = var.tags
-  
-  # Dépendance explicite pour s'assurer que la DB est prête avant l'API
+
+  tags       = var.tags
   depends_on = [module.database]
 }
 
-# 5. Module ACR
 module "acr" {
   source              = "../../modules/acr"
   resource_group_name = azurerm_resource_group.main.name
-  location            = var.location                 
-  acr_name            = "acrnouvelagent2026"               
+  location            = var.location
+  acr_name            = "acrnouvelagent2026"
   sku                 = "Basic"
 }
