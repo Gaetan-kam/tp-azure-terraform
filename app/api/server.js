@@ -16,9 +16,9 @@ try {
   const client = new CosmosClient({ endpoint, key });
   const database = client.database(databaseName);
   container = database.container(containerName);
-  console.log('Connexion Cosmos DB initialisee');
+  console.log('Cosmos DB connected');
 } catch (error) {
-  console.warn('Cosmos DB non disponible (mode degrade) :', error.message);
+  console.warn('Cosmos DB unavailable:', error.message);
 }
 
 app.get('/health', (req, res) => {
@@ -62,6 +62,6 @@ app.delete('/api/items/:id', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, function() {
-  console.log('API Teolia demarree sur le port ' + PORT);
+app.listen(PORT, function () {
+  console.log('API Teolia listening on port ' + PORT);
 });
