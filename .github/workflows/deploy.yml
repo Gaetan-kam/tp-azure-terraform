@@ -73,4 +73,4 @@ jobs:
         env:
           ARM_ACCESS_TOKEN: ${{ steps.az.outputs.access_token }}
           ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-        run: terraform apply -auto-approve -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA"
+        run: terraform apply -auto-approve -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA" -var="acr_password=${{ secrets.ACR_PASSWORD }}"
