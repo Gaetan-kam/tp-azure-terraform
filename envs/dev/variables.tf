@@ -14,6 +14,7 @@ variable "tags" {
 
 variable "api_image" {
   type = string
+  # default = "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
 }
 
 variable "acr_password" {
