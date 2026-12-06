@@ -1,27 +1,23 @@
 variable "location" {
-  type        = string
-  description = "Région Azure"
-  default     = "francecentral"
-}
-
-variable "storage_account_name" {
-  type        = string
-  description = "Nom du storage account (doit être unique, 3-24 chars, minuscules/chiffres)"
-  default     = "nouvelagentstorage123"   
+  type    = string
+  default = "francecentral"
 }
 
 variable "tags" {
-  type        = map(string)
-  description = "Tags globaux"
+  type = map(string)
   default = {
-    Environment = "dev"
     Project     = "Teolia"
+    Environment = "dev"
     ManagedBy   = "Terraform"
   }
 }
 
 variable "api_image" {
-  description = "Image Docker de l'API à déployer"
+  type = string
+}
+
+variable "acr_password" {
+  description = "Mot de passe admin de l'ACR (injecté par le pipeline)"
   type        = string
-  default     = "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
+  sensitive   = true
 }
