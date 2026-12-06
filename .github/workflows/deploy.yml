@@ -1,4 +1,4 @@
-name: Deploy Infra + API (OIDC)
+name: Deploy Full Stack (API + Front + Infra)
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write   # OBLIGATOIRE pour l'OIDC
+  id-token: write
   contents: read
 
 env:
@@ -16,6 +16,11 @@ env:
   TF_STATE_CONTAINER: tfstate
   TF_STATE_KEY: dev.terraform.tfstate
   ACR_NAME: ${{ secrets.ACR_NAME }}
+  FRONT_STORAGE_ACCOUNT: nouvelagentstorage123
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  ARM_USE_OIDC: true
 
 jobs:
   build-and-deploy:
@@ -24,7 +29,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Étape 1 : Connexion Azure via OIDC
       - name: Azure Login via OIDC
         id: az
         uses: azure/login@v2
@@ -33,25 +37,19 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # Étape 2 : Build et push de l'image Docker dans l'ACR
       - name: Build & Push API image to ACR
         run: |
           az acr login --name "$ACR_NAME"
           docker build -t "$ACR_NAME.azurecr.io/api:${GITHUB_SHA}" ./app/api
           docker push "$ACR_NAME.azurecr.io/api:${GITHUB_SHA}"
 
-      # Étape 3 : Installation de Terraform
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.17.3
 
-      # Étape 4 : Terraform Init (avec le token Azure pour l'auth)
       - name: Terraform Init
         working-directory: ${{ env.TF_WORKING_DIR }}
         env:
           ARM_ACCESS_TOKEN: ${{ steps.az.outputs.access_token }}
-          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
         run: |
           terraform init -reconfigure \
             -backend-config="resource_group_name=$TF_STATE_RG" \
@@ -59,18 +57,56 @@ jobs:
             -backend-config="container_name=$TF_STATE_CONTAINER" \
             -backend-config="key=$TF_STATE_KEY"
 
-      # Étape 5 : Terraform Plan
       - name: Terraform Plan
         working-directory: ${{ env.TF_WORKING_DIR }}
         env:
           ARM_ACCESS_TOKEN: ${{ steps.az.outputs.access_token }}
-          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-        run: terraform plan -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA"
+        run: |
+          terraform plan \
+            -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA" \
+            -var="acr_password=${{ secrets.ACR_PASSWORD }}"
 
-      # Étape 6 : Terraform Apply
       - name: Terraform Apply
         working-directory: ${{ env.TF_WORKING_DIR }}
         env:
           ARM_ACCESS_TOKEN: ${{ steps.az.outputs.access_token }}
-          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-        run: terraform apply -auto-approve -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA" -var="acr_password=${{ secrets.ACR_PASSWORD }}"
+        run: |
+          terraform apply -auto-approve \
+            -var="api_image=$ACR_NAME.azurecr.io/api:$GITHUB_SHA" \
+            -var="acr_password=${{ secrets.ACR_PASSWORD }}"
+
+      - name: Get API URL from Terraform outputs
+        id: api_url
+        working-directory: ${{ env.TF_WORKING_DIR }}
+        env:
+          ARM_ACCESS_TOKEN: ${{ steps.az.outputs.access_token }}
+        run: |
+          API_URL=$(terraform output -raw api_url)
+          echo "api_url=$API_URL" >> $GITHUB_OUTPUT
+
+      - name: Setup Node.js for Frontend build
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build React Frontend
+        working-directory: app/front
+        env:
+          VITE_API_URL: ${{ steps.api_url.outputs.api_url }}
+          VITE_ENV: production
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload Frontend to Blob Storage ($web)
+        run: |
+          az storage blob upload-batch \
+            -d '$web' \
+            -s app/front/dist \
+            --account-name $FRONT_STORAGE_ACCOUNT \
+            --auth-mode login
+
+      - name: Display Final URLs
+        run: |
+          echo "API: ${{ steps.api_url.outputs.api_url }}"
+          echo "Front: https://${FRONT_STORAGE_ACCOUNT}.z28.web.core.windows.net/"
