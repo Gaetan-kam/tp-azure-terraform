@@ -92,6 +92,7 @@ jobs:
         working-directory: app/front
         env:
           VITE_API_URL: ${{ steps.get_api_url.outputs.url }}
+          VITE_ENV: dev   # <-- AJOUT
         run: |
           npm ci
           npm run build
