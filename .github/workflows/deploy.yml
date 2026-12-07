@@ -62,7 +62,7 @@ jobs:
           docker build -t ${{ env.ACR_NAME }}.azurecr.io/api:${{ github.sha }} ./app/api
           docker push ${{ env.ACR_NAME }}.azurecr.io/api:${{ github.sha }}
 
-# ============================================
+  # ============================================
   # JOB 3 : Build Frontend React
   # ============================================
   build-front:
@@ -91,10 +91,17 @@ jobs:
       - name: Install & Build
         working-directory: app/front
         env:
-          VITE_API_URL: ${{ steps.get_api_url.outputs.url }} # <--- Injection au build
+          VITE_API_URL: ${{ steps.get_api_url.outputs.url }}
         run: |
           npm ci
           npm run build
+
+      # ✅ ÉTAPE AJOUTÉE : Upload de l'artefact
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: app/front/dist/
 
   # ============================================
   # JOB 4 : Terraform Apply
@@ -122,7 +129,6 @@ jobs:
       
       - name: Terraform Apply
         run: |
-          # Récupération dynamique du mot de passe ACR
           ACR_PASS=$(az acr credential show --name ${{ env.ACR_NAME }} --query "passwords[0].value" -o tsv)
           
           terraform apply -auto-approve -var-file="dev.tfvars" \
@@ -183,10 +189,10 @@ jobs:
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://$API_URL/health)
           
           if [ "$STATUS" != "200" ]; then
-            echo "❌ API Health check failed with status $STATUS"
+            echo " API Health check failed with status $STATUS"
             exit 1
           fi
-          echo "✅ API Health check passed"
+          echo " API Health check passed"
       
       - name: Test Frontend
         run: |
@@ -197,4 +203,4 @@ jobs:
             echo "❌ Frontend check failed with status $STATUS"
             exit 1
           fi
-          echo "✅ Frontend check passed"
+          echo " Frontend check passed"
