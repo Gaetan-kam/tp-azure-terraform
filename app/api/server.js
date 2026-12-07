@@ -6,9 +6,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const endpoint = process.env.COSMOS_ENDPOINT || 'https://localhost:8081';
+const endpoint = process.env.COSMOS_ENDPOINT || 'https://cosmos-teolia-dev.documents.azure.com:443/';
 const key = process.env.COSMOS_KEY;
-const databaseName = process.env.DATABASE_NAME || 'appdb';
+const databaseName = process.env.DATABASE_NAME || 'teolia-db';
 const containerName = process.env.CONTAINER_NAME || 'items';
 
 let container;

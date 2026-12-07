@@ -58,7 +58,7 @@ function App() {
   return (
     <div className="app">
       <header>
-        <h1>🚀 Teolia - Gestionnaire d'items</h1>
+        <h1> Teolia - Gestionnaire d'items</h1>
         <p className="subtitle">Front React + API Node.js + Cosmos DB</p>
       </header>
 
@@ -91,7 +91,7 @@ function App() {
       </main>
 
       <footer>
-        <p>Environnement : {import.meta.env.VITE_ENV || 'local'}</p>
+        <p>Environnement : {import.meta.env.VITE_ENV}</p>
       </footer>
     </div>
   )
