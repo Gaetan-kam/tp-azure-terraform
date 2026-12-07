@@ -16,9 +16,11 @@ override.tf.json
 # Lock files dans les modules (pas dans la racine)
 modules/**/.terraform.lock.hcl
 
-# Variables sensibles
+# Variables Terraform
 *.tfvars
-!terraform.tfvars.example
+!dev.tfvars
+!pre-prod.tfvars
+!prod.tfvars
 
 # ============================================
 # Node.js / JavaScript

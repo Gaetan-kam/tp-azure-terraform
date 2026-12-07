@@ -54,7 +54,9 @@ app.post('/api/items', async (req, res) => {
 
 app.delete('/api/items/:id', async (req, res) => {
   try {
-    await container.item(req.params.id).delete();
+    // Le 2ème paramètre est la Partition Key. 
+    // Ici, puisque la clé est "/id", sa valeur est la même que l'ID lui-même.
+    await container.item(req.params.id, req.params.id).delete();
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: error.message });

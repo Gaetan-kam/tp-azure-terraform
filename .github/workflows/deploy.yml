@@ -2,9 +2,7 @@ name: Deploy Teolia Full Stack
 
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [dev]
 
 permissions:
   id-token: write
@@ -17,7 +15,7 @@ env:
 
 jobs:
   # ============================================
-  # JOB 1 : Terraform Plan (toujours, même en PR)
+  # JOB 1 : Terraform Plan
   # ============================================
   terraform-plan:
     runs-on: ubuntu-latest
@@ -34,23 +32,20 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
       
       - name: Terraform Init
-        run: |
-          terraform init -reconfigure \
-            -backend-config="resource_group_name=rg-teolia-dev" \
-            -backend-config="storage_account_name=tfstatenouvelagent2026" \
-            -backend-config="container_name=tfstate" \
-            -backend-config="key=teolia.terraform.tfstate"
+        run: terraform init -reconfigure
+      
+      - name: Select Dev Workspace
+        run: terraform workspace select dev || terraform workspace new dev
       
       - name: Terraform Plan
         run: terraform plan -var-file="dev.tfvars" -out=tfplan
 
   # ============================================
-  # JOB 2 : Build API Docker (parallèle avec le front)
+  # JOB 2 : Build API Docker
   # ============================================
   build-api:
     runs-on: ubuntu-latest
-    needs: terraform-plan  # Attend que le plan soit OK
-    if: github.ref == 'refs/heads/main'
+    needs: terraform-plan
     steps:
       - uses: actions/checkout@v4
       
@@ -61,45 +56,18 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       
-      - name: Build & Push API (via ACR login OIDC, pas de password !)
+      - name: Build & Push API
         run: |
           az acr login --name ${{ env.ACR_NAME }}
           docker build -t ${{ env.ACR_NAME }}.azurecr.io/api:${{ github.sha }} ./app/api
           docker push ${{ env.ACR_NAME }}.azurecr.io/api:${{ github.sha }}
 
   # ============================================
-  # JOB 3 : Build Frontend React (parallèle avec l'API)
-  # ============================================
-  build-front:
-    runs-on: ubuntu-latest
-    needs: terraform-plan
-    if: github.ref == 'refs/heads/main'
-    steps:
-      - uses: actions/checkout@v4
-      
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      
-      - name: Install & Build
-        working-directory: app/front
-        run: |
-          npm ci
-          npm run build
-      
-      - name: Upload dist artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: app/front/dist/
-
-  # ============================================
-  # JOB 4 : Terraform Apply (après plan + build API)
+  # JOB 3 : Terraform Apply
   # ============================================
   terraform-apply:
     runs-on: ubuntu-latest
     needs: [terraform-plan, build-api]
-    if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
       
@@ -113,25 +81,71 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
       
       - name: Terraform Init
-        run: |
-          terraform init -reconfigure \
-            -backend-config="resource_group_name=rg-teolia-dev" \
-            -backend-config="storage_account_name=tfstatenouvelagent2026" \
-            -backend-config="container_name=tfstate" \
-            -backend-config="key=teolia.terraform.tfstate"
+        run: terraform init -reconfigure
+      
+      - name: Select Dev Workspace
+        run: terraform workspace select dev || terraform workspace new dev
       
       - name: Terraform Apply
         run: |
+          ACR_PASS=$(az acr credential show --name ${{ env.ACR_NAME }} --query "passwords[0].value" -o tsv)
+          
           terraform apply -auto-approve -var-file="dev.tfvars" \
+            -var="acr_password=$ACR_PASS" \
             -var="api_image=${{ env.ACR_NAME }}.azurecr.io/api:${{ github.sha }}"
 
   # ============================================
-  # JOB 5 : Deploy Frontend (après build front + terraform apply)
+  # JOB 4 : Build Frontend React
+  # ============================================
+  build-front:
+    runs-on: ubuntu-latest
+    needs: terraform-apply
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Get API URL dynamically
+        id: get_api_url
+        run: |
+          API_FQDN=$(az containerapp show -n ca-teolia-dev-api -g rg-teolia-dev --query properties.configuration.ingress.fqdn -o tsv)
+          echo "fqdn=$API_FQDN"
+          if [ -z "$API_FQDN" ]; then
+            echo "❌ API FQDN introuvable, arrêt du build"
+            exit 1
+          fi
+          echo "url=https://$API_FQDN" >> $GITHUB_OUTPUT
+      
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      
+      - name: Install & Build
+        working-directory: app/front
+        env:
+          VITE_API_URL: ${{ steps.get_api_url.outputs.url }}
+          VITE_ENV: dev
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: app/front/dist/
+
+  # ============================================
+  # JOB 5 : Deploy Frontend
   # ============================================
   deploy-front:
     runs-on: ubuntu-latest
     needs: [terraform-apply, build-front]
-    if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
       
@@ -157,17 +171,23 @@ jobs:
             --auth-mode login
 
   # ============================================
-  # JOB 6 : Smoke Test (vérification finale)
+  # JOB 6 : Smoke Test
   # ============================================
   smoke-test:
     runs-on: ubuntu-latest
-    needs: [terraform-apply, deploy-front]
-    if: github.ref == 'refs/heads/main'
+    needs: deploy-front
     steps:
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      
       - name: Test API Health
         run: |
           API_URL=$(az containerapp show \
-            -n ca-teolia-api-dev \
+            -n ca-teolia-dev-api \
             -g rg-teolia-dev \
             --query properties.configuration.ingress.fqdn -o tsv)
           
