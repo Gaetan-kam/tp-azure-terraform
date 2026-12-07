@@ -43,34 +43,12 @@ jobs:
   # ============================================
   # JOB 2 : Build API Docker
   # ============================================
-  build-api:
-    runs-on: ubuntu-latest
-    needs: terraform-plan
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Azure Login (OIDC)
-        uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      
-      - name: Build & Push API
-        run: |
-          az acr login --name ${{ env.ACR_NAME }}
-          docker build -t ${{ env.ACR_NAME }}.azurecr.io/api:${{ github.sha }} ./app/api
-          docker push ${{ env.ACR_NAME }}.azurecr.io/api:${{ github.sha }}
-
-  # ============================================
-  # JOB 3 : Build Frontend React
-  # ============================================
   build-front:
     runs-on: ubuntu-latest
     needs: terraform-apply
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Azure Login (OIDC)
         uses: azure/login@v2
         with:
@@ -82,22 +60,26 @@ jobs:
         id: get_api_url
         run: |
           API_FQDN=$(az containerapp show -n ca-teolia-dev-api -g rg-teolia-dev --query properties.configuration.ingress.fqdn -o tsv)
+          echo "fqdn=$API_FQDN"
+          if [ -z "$API_FQDN" ]; then
+            echo "❌ API FQDN introuvable, arrêt du build"
+            exit 1
+          fi
           echo "url=https://$API_FQDN" >> $GITHUB_OUTPUT
-      
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      
+
       - name: Install & Build
         working-directory: app/front
         env:
           VITE_API_URL: ${{ steps.get_api_url.outputs.url }}
-          VITE_ENV: dev   # <-- AJOUT
+          VITE_ENV: dev
         run: |
           npm ci
           npm run build
 
-      # ✅ ÉTAPE AJOUTÉE : Upload de l'artefact
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:
