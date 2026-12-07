@@ -25,7 +25,7 @@ app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    environment: process.env.ENVIRONMENT || 'unknown'
+    environment: process.env.ENVIRONMENT || 'unknow'
   });
 });
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import './App.css'
 
-const API_URL = import.meta.env.VITE_API_URL
+const API_URL = import.meta.env.VITE_API_URL || 'https://ca-teolia-dev-api.salmonbay-e3c6763b.francecentral.azurecontainerapps.io/'
 
 function App() {
   const [items, setItems] = useState([])
