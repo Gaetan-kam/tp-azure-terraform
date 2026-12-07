@@ -1,12 +1,62 @@
-﻿# Terraform
+﻿# ============================================
+# Terraform
+# ============================================
 .terraform/
 *.tfstate
 *.tfstate.backup
 *.tfplan
+*.tfstate.*.backup
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Lock files dans les modules (pas dans la racine)
+modules/**/.terraform.lock.hcl
 
 # Variables sensibles
 *.tfvars
 !terraform.tfvars.example
 
-# Node
+# ============================================
+# Node.js / JavaScript
+# ============================================
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ============================================
+# Build outputs
+# ============================================
+dist/
+build/
+.vite/
+
+# ============================================
+# Environment files
+# ============================================
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ============================================
+# IDE / OS
+# ============================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ============================================
+# Docker
+# ============================================
+.docker/

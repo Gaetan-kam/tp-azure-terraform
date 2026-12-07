@@ -1,6 +1,0 @@
-﻿{
-  "name": "github-main-branch",
-  "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:Gaetan-kam@103961193/tp-azure-terraform@1484657798:ref:refs/heads/main",
-  "audiences": ["api://AzureADTokenExchange"]
-}
