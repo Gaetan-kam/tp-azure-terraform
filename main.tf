@@ -113,8 +113,8 @@ module "api" {
   acr_password = var.acr_password
 
   secrets = {
-    "COSMOS_DB_CONNECTION" = module.database.cosmos_db_connection_string
-    "COSMOS_KEY"           = module.database.cosmos_db_primary_key
+    "cosmos-db-connection" = module.database.cosmos_db_connection_string
+    "cosmos-key"           = module.database.cosmos_db_primary_key
   }
 
   env_vars = {
@@ -123,9 +123,9 @@ module "api" {
     "COSMOS_ENDPOINT"      = module.database.cosmos_db_endpoint
     "DATABASE_NAME"        = "teolia-db"
     "CONTAINER_NAME"       = "items"
+    "COSMOS_DB_CONNECTION" = "@secretref('cosmos-db-connection')"
+    "COSMOS_KEY"           = "@secretref('cosmos-key')"
   }
-   # "COSMOS_DB_CONNECTION" = "@secretref('cosmos-db-connection')"
-   # "COSMOS_KEY"           = "@secretref('cosmos-key')"
 
   tags       = var.tags
   depends_on = [module.database]

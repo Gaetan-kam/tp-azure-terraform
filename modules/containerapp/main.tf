@@ -61,32 +61,43 @@ resource "azurerm_container_app" "api" {
   }
 
   template {
-    min_replicas = 1
-    max_replicas = 3
+  min_replicas = 1
+  max_replicas = 3
 
-    container {
-      name   = "api"
-      image  = var.image_name
-      cpu    = 0.25
-      memory = "0.5Gi"
+  container {
+    name   = "api"
+    image  = var.image_name
+    cpu    = 0.25
+    memory = "0.5Gi"
 
-      dynamic "env" {
-        for_each = var.env_vars
-        content {
-          name  = env.key
-          value = env.value
-        }
+    # Variables d'env normales
+    dynamic "env" {
+      for_each = { for k, v in var.env_vars : k => v if !can(regex("^@secretref", v)) }
+      content {
+        name  = env.key
+        value = env.value
       }
+    }
 
-      dynamic "env" {
-        for_each = var.secrets
-        content {
-          name        = env.key
-          secret_name = env.key
-        }
+    # Variables d'env qui référencent des secrets
+    dynamic "env" {
+      for_each = { for k, v in var.env_vars : k => v if can(regex("^@secretref", v)) }
+      content {
+        name        = env.key
+        secret_name = regex("'(.+)'", env.value)[0]
+      }
+    }
+
+    # Secrets
+    dynamic "env" {
+      for_each = var.secrets
+      content {
+        name        = env.key
+        secret_name = env.key
       }
     }
   }
+}
 
   tags = var.tags
 
