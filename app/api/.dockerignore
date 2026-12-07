@@ -1,5 +1,37 @@
-node_modules
-npm-debug.log
-.git
+# Dependencies (ne jamais inclure dans l'image)
+node_modules/
+npm-debug.log*
+
+# Git
+.git/
+.gitignore
+
+# Terraform (si présent dans le dossier)
+.terraform/
+*.tf
+*.tfvars
+
+# Environment
 .env
+.env.*
+
+# Documentation
 *.md
+README*
+LICENSE
+
+# IDE
+.vscode/
+.idea/
+
+# Docker
+Dockerfile
+.dockerignore
+
+# Build
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db

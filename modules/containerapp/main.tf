@@ -22,26 +22,19 @@ resource "azurerm_container_app_environment" "main" {
   }
 }
 
-resource "time_sleep" "wait_for_env" {
-  depends_on      = [azurerm_container_app_environment.main]
-  create_duration = "300s"
-}
-
 resource "azurerm_container_app" "api" {
   name                         = var.app_name
   container_app_environment_id = azurerm_container_app_environment.main.id
   resource_group_name          = var.resource_group_name
   revision_mode                = "Single"
 
-  depends_on = [time_sleep.wait_for_env]
-
-  # ✅ Secret pour le mot de passe ACR
+  # Secret pour le mot de passe ACR
   secret {
     name  = "acr-password"
     value = var.acr_password
   }
 
-  # ✅ Registry : password_secret_name référence le secret ci-dessus
+  # Registry : password_secret_name référence le secret ci-dessus
   registry {
     server               = var.acr_server
     username             = var.acr_username

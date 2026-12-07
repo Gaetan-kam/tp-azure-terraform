@@ -1,3 +1,6 @@
+# ============================================
+# Outputs
+# ============================================
 output "api_url" {
   value       = module.api.app_url
   description = "URL publique de l'API Container Apps"
@@ -19,12 +22,18 @@ output "resource_group" {
   description = "Nom du Resource Group"
 }
 
+output "acr_login_server" {
+  value       = module.acr.login_server
+  description = "URL du registre de conteneurs"
+}
+
 output "acr_id" {
   description = "ID de la ressource ACR"
   value       = module.acr.id
 }
 
-output "acr_login_server" {
-  description = "URL du registre de conteneurs pour le push Docker"
-  value       = module.acr.login_server
+
+output "environment" {
+  value       = local.environment
+  description = "Environnement actif (workspace)"
 }
