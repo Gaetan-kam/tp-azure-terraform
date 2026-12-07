@@ -50,4 +50,9 @@ resource "azurerm_private_endpoint" "cosmos_db" {
     subresource_names              = ["sql"]
     is_manual_connection           = false
   }
+
+  private_dns_zone_group {
+    name                 = "default"
+    private_dns_zone_ids = [azurerm_private_dns_zone.cosmos_db.id]
+  }
 }

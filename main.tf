@@ -88,6 +88,7 @@ module "database" {
   location            = var.location
   cosmos_db_name      = local.cosmos_db_name  # Dynamique : cosmos-teolia-dev, cosmos-teolia-staging, etc.
   subnet_id           = module.network.database_subnet_id
+  vnet_id             = module.network.vnet_id
   tags                = var.tags
 }
 

@@ -20,6 +20,10 @@ variable "subnet_id" {
   description = "ID du subnet pour le Private Endpoint"
 }
 
+variable "vnet_id" { 
+  type = string 
+  }
+
 variable "tags" {
   type        = map(string)
   description = "Tags à appliquer aux ressources"
