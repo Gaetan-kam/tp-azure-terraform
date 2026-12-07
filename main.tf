@@ -121,7 +121,7 @@ module "api" {
     "ENVIRONMENT"          = local.environment  # Dynamique : dev, staging, prod
     "FRONTEND_URL"         = module.storage.primary_web_endpoint
     "COSMOS_ENDPOINT"      = module.database.cosmos_db_endpoint
-    "DATABASE_NAME"        = "appdb"
+    "DATABASE_NAME"        = "teolia-db"
     "CONTAINER_NAME"       = "items"
     "COSMOS_DB_CONNECTION" = "@secretref('cosmos-db-connection')"
     "COSMOS_KEY"           = "@secretref('cosmos-key')"
